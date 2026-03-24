@@ -9,6 +9,8 @@ from rich.panel import Panel
 from rich.text import Text
 
 from agent.models import (
+    BookFormatterConfig,
+    BookType,
     BrandProfile,
     ContentType,
     GoogleAdsConfig,
@@ -220,6 +222,7 @@ def ask_content_type() -> ContentType:
             "👤  Personal Branding  — bio, content pillars & post ideas",
             "🔍  Google Ads  — headlines, descriptions & extensions",
             "📱  Social Media Ads  — platform-specific ad copy & captions",
+            "📚  Book Formatter  — format your manuscript (novel / short story / children's book)",
         ],
         style=STYLE,
     ).ask()
@@ -229,6 +232,7 @@ def ask_content_type() -> ContentType:
         "👤": ContentType.PERSONAL_BRANDING,
         "🔍": ContentType.GOOGLE_ADS,
         "📱": ContentType.SOCIAL_MEDIA_ADS,
+        "📚": ContentType.BOOK_FORMATTER,
     }
     return mapping[choice[:2].strip()]
 
@@ -563,4 +567,137 @@ def ask_personal_branding_config() -> PersonalBrandingConfig:
         expertise_level=expertise_level,
         content_goals=content_goals or [],
         bio_length=bio_length,
+    )
+
+
+def ask_book_formatter_config() -> BookFormatterConfig:
+    """Collect manuscript details and formatting preferences."""
+    import os
+    from pathlib import Path
+
+    print_section(
+        "BOOK FORMATTER",
+        "Upload your Word manuscript (.docx) and choose your formatting style.",
+    )
+
+    # --- Manuscript file path ---
+    while True:
+        manuscript_path = questionary.text(
+            "Path to your manuscript (.docx file):\n"
+            "  (drag & drop the file here or type the full path)",
+            style=STYLE,
+        ).ask()
+
+        manuscript_path = (manuscript_path or "").strip().strip("'\"")
+
+        if not manuscript_path:
+            console.print("[red]Please provide a file path.[/red]")
+            continue
+
+        path = Path(manuscript_path)
+        if not path.exists():
+            console.print(f"[red]File not found:[/red] {manuscript_path}")
+            continue
+        if path.suffix.lower() != ".docx":
+            console.print("[red]Only .docx files are supported.[/red]")
+            continue
+        break
+
+    # --- Book type ---
+    book_type_choice = questionary.select(
+        "What type of book is this?",
+        choices=[
+            "Novel  — full-length fiction (industry manuscript format)",
+            "Short Story  — single short-story submission format",
+            "Children's Book  — larger text, illustration-friendly layout",
+        ],
+        style=STYLE,
+    ).ask()
+
+    book_type_map = {
+        "Novel": BookType.NOVEL,
+        "Short Story": BookType.SHORT_STORY,
+        "Children's Book": BookType.CHILDRENS_BOOK,
+    }
+    book_type = book_type_map[book_type_choice.split("  —")[0]]
+
+    # --- Title & author ---
+    title = questionary.text(
+        "Book title (leave blank to auto-detect from manuscript):",
+        style=STYLE,
+    ).ask() or ""
+
+    author = questionary.text(
+        "Author name:",
+        style=STYLE,
+    ).ask() or ""
+
+    # --- Font choice ---
+    if book_type == BookType.CHILDRENS_BOOK:
+        font_choices = [
+            "Calibri  — clean & modern (recommended for children's books)",
+            "Arial  — simple & readable",
+            "Comic Sans MS  — playful & informal",
+            "Georgia  — warm serif",
+            "Times New Roman  — traditional",
+        ]
+        default_font = "Calibri"
+    else:
+        font_choices = [
+            "Times New Roman  — industry standard for manuscripts",
+            "Courier New  — classic typewriter style",
+            "Garamond  — elegant serif",
+            "Georgia  — warm serif",
+            "Calibri  — modern & clean",
+        ]
+        default_font = "Times New Roman"
+
+    font_choice = questionary.select(
+        "Font preference:",
+        choices=font_choices,
+        style=STYLE,
+    ).ask()
+    font = font_choice.split("  —")[0].strip()
+
+    # --- Page numbers ---
+    include_page_numbers = questionary.confirm(
+        "Include page numbers?",
+        default=True,
+        style=STYLE,
+    ).ask()
+
+    # --- Running header (novels / short stories only) ---
+    include_running_header = False
+    if book_type != BookType.CHILDRENS_BOOK:
+        include_running_header = questionary.confirm(
+            "Include running header (Author / Title) at the top of each page?",
+            default=True,
+            style=STYLE,
+        ).ask()
+
+    # --- Children's book extras ---
+    large_print = False
+    center_text = False
+    if book_type == BookType.CHILDRENS_BOOK:
+        large_print = questionary.confirm(
+            "Use large print (18pt instead of 16pt)? Recommended for picture books.",
+            default=False,
+            style=STYLE,
+        ).ask()
+        center_text = questionary.confirm(
+            "Centre-align text? (common in picture books)",
+            default=True,
+            style=STYLE,
+        ).ask()
+
+    return BookFormatterConfig(
+        manuscript_path=str(path),
+        book_type=book_type,
+        title=title,
+        author=author,
+        font=font,
+        include_page_numbers=include_page_numbers,
+        include_running_header=include_running_header,
+        large_print=large_print,
+        center_text=center_text,
     )

@@ -24,6 +24,7 @@ from rich.text import Text
 from agent.content_generator import GENERATORS
 from agent.models import ContentType
 from agent.questionnaire import (
+    ask_book_formatter_config,
     ask_brand_profile,
     ask_content_type,
     ask_google_ads_config,
@@ -60,6 +61,7 @@ CONTENT_LABELS = {
     ContentType.GOOGLE_ADS: "Google Ads",
     ContentType.SOCIAL_MEDIA_ADS: "Social Media Ads",
     ContentType.PERSONAL_BRANDING: "Personal Branding Content",
+    ContentType.BOOK_FORMATTER: "Formatted Manuscript",
 }
 
 
@@ -68,7 +70,54 @@ def run_session() -> None:
     # --- Select content type first ---
     content_type = ask_content_type()
 
-    # --- Collect brand profile ---
+    # --- Book Formatter has its own standalone flow ---
+    if content_type == ContentType.BOOK_FORMATTER:
+        book_config = ask_book_formatter_config()
+
+        console.print()
+        console.print(
+            Panel(
+                Text.assemble(
+                    ("Ready to format your ", ""),
+                    (book_config.book_type.value.replace("_", " ").title(), "bold cyan"),
+                    (" manuscript!", ""),
+                ),
+                border_style="green",
+                padding=(0, 2),
+            )
+        )
+
+        confirmed = questionary.confirm(
+            "Start formatting now?",
+            default=True,
+            style=STYLE,
+        ).ask()
+
+        if not confirmed:
+            console.print("[yellow]Formatting cancelled.[/yellow]")
+            return
+
+        generator_fn = GENERATORS[ContentType.BOOK_FORMATTER]
+        filepath = generator_fn(book_config)
+
+        console.print()
+        console.print(
+            Panel(
+                Text.assemble(
+                    ("✓ ", "bold green"),
+                    ("Formatted Manuscript", "bold cyan"),
+                    (" saved!\n\n", "bold green"),
+                    ("Saved to: ", "dim"),
+                    (str(filepath), "bold yellow"),
+                ),
+                title="[bold green]COMPLETE[/bold green]",
+                border_style="green",
+                padding=(1, 2),
+            )
+        )
+        return
+
+    # --- Collect brand profile (marketing tools) ---
     brand = ask_brand_profile()
 
     # --- Collect content-specific config ---

@@ -2,6 +2,8 @@
 Prompt templates for each content type.
 """
 from agent.models import (
+    BookFormatterConfig,
+    BookType,
     BrandProfile,
     GoogleAdsConfig,
     LandingPageConfig,
@@ -231,4 +233,58 @@ Rules:
 - Every post idea must be SPECIFIC, not "share your journey" but an actual post angle
 - Bio must differentiate clearly from competitors
 - The 30-day calendar must be realistic and varied
+"""
+
+
+_BOOK_TYPE_GUIDE = {
+    BookType.NOVEL: (
+        "novel",
+        "industry-standard manuscript format: Times New Roman 12pt, double-spaced, "
+        "1-inch margins, chapter headings centred, first-line indents of 0.5\", "
+        "scene breaks as a lone '#', running header Author / Title.",
+    ),
+    BookType.SHORT_STORY: (
+        "short story",
+        "standard short-story submission format: author block top-right with name/address/"
+        "word count, title centred, byline 'by Author', double-spaced, 1-inch margins, "
+        "Times New Roman 12pt, scene breaks as a lone '#'.",
+    ),
+    BookType.CHILDRENS_BOOK: (
+        "children's picture book",
+        "children's book format: larger friendly font (Calibri 16-18pt), 1.5 spacing, "
+        "wider margins for illustrations, each scene on its own spread/page, "
+        "centred text, simple clear language.",
+    ),
+}
+
+
+def book_formatter_analysis_prompt(excerpt: str, config: BookFormatterConfig) -> str:
+    book_label, format_guide = _BOOK_TYPE_GUIDE[config.book_type]
+    word_count = len(excerpt.split())
+    return f"""You are an expert manuscript editor with 20+ years of experience in traditional publishing.
+
+## Manuscript Details
+- Book Type: {book_label}
+- Title: {config.title or "Unknown"}
+- Author: {config.author or "Unknown"}
+- Excerpt Word Count: {word_count:,}
+
+## Format Standard
+{format_guide}
+
+## Your Task
+Analyse this manuscript excerpt and provide a concise editorial report covering:
+
+1. **Structure detected** — chapters found, scene breaks, approximate structure
+2. **Formatting issues** — inconsistencies, odd spacing, heading problems
+3. **Readiness summary** — brief note on overall formatting readiness
+4. **Top 3 recommendations** — most important things the author should fix
+
+Keep the report under 300 words. Be direct and helpful.
+
+---
+
+## Manuscript Excerpt (first 1,500 words)
+
+{excerpt}
 """

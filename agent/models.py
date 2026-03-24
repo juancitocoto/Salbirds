@@ -8,6 +8,27 @@ class ContentType(str, Enum):
     PERSONAL_BRANDING = "personal_branding"
     GOOGLE_ADS = "google_ads"
     SOCIAL_MEDIA_ADS = "social_media_ads"
+    BOOK_FORMATTER = "book_formatter"
+
+
+class BookType(str, Enum):
+    NOVEL = "novel"
+    SHORT_STORY = "short_story"
+    CHILDRENS_BOOK = "childrens_book"
+
+
+@dataclass
+class BookFormatterConfig:
+    manuscript_path: str = ""
+    book_type: BookType = BookType.NOVEL
+    title: str = ""
+    author: str = ""
+    font: str = "Times New Roman"
+    include_page_numbers: bool = True
+    include_running_header: bool = True
+    # Children's book extras
+    large_print: bool = False
+    center_text: bool = False
 
 
 class Tone(str, Enum):

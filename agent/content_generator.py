@@ -17,6 +17,7 @@ from rich.spinner import Spinner
 from rich.text import Text
 
 from agent.models import (
+    BookFormatterConfig,
     BrandProfile,
     ContentType,
     GoogleAdsConfig,
@@ -25,6 +26,7 @@ from agent.models import (
     SocialMediaConfig,
 )
 from agent.prompts import (
+    book_formatter_analysis_prompt,
     google_ads_prompt,
     landing_page_prompt,
     personal_branding_prompt,
@@ -147,9 +149,52 @@ def generate_personal_branding(brand: BrandProfile, config: PersonalBrandingConf
     return filepath
 
 
+def generate_book_format(config: BookFormatterConfig) -> Path:
+    """Format a manuscript and optionally stream a Claude editorial analysis."""
+    from agent.book_formatter import format_manuscript, read_manuscript
+
+    console.print()
+    with Live(
+        Spinner("dots", text=Text("Reading and formatting your manuscript…", style="bold magenta")),
+        console=console,
+        refresh_per_second=10,
+    ) as live:
+        output_path = format_manuscript(config)
+        live.stop()
+
+    console.print(
+        Panel(
+            Text("Formatted .docx saved — generating editorial analysis…", style="dim italic"),
+            border_style="dim",
+            padding=(0, 1),
+        )
+    )
+
+    # Build a short excerpt (first ~1,500 words) for Claude to analyse
+    paragraphs = read_manuscript(config.manuscript_path)
+    words_collected, excerpt_lines = 0, []
+    for text, _ in paragraphs:
+        excerpt_lines.append(text)
+        words_collected += len(text.split())
+        if words_collected >= 1500:
+            break
+    excerpt = "\n\n".join(excerpt_lines)
+
+    client = _get_client()
+    prompt = book_formatter_analysis_prompt(excerpt, config)
+    system = (
+        "You are an expert manuscript editor and book formatter with 20+ years of "
+        "traditional publishing experience. Provide clear, direct, actionable feedback."
+    )
+    _stream_response(client, prompt, system)
+
+    return output_path
+
+
 GENERATORS = {
     ContentType.LANDING_PAGE: generate_landing_page,
     ContentType.GOOGLE_ADS: generate_google_ads,
     ContentType.SOCIAL_MEDIA_ADS: generate_social_media_ads,
     ContentType.PERSONAL_BRANDING: generate_personal_branding,
+    ContentType.BOOK_FORMATTER: generate_book_format,
 }
